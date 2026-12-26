@@ -24,6 +24,9 @@ use crate::state::Mode;
 /// The modes in tab order; a tab's key is its index here. Home is the house before them.
 const MODES: [Mode; 3] = [Mode::Import, Mode::Edit, Mode::Export];
 
+/// The interface complexity levels: Débutant (index 0) and Pro (index 1).
+const LEVELS: [&str; 2] = ["Débutant", "Pro"];
+
 /// The mode tabs' source: every mode, in order, keyed by its place in [`MODES`]. With no project open the tabs show,
 /// disabled: each page is an open project's.
 struct ModeTabs {
@@ -45,6 +48,25 @@ impl DisplayOrder<usize> for ModeTabs {
 }
 
 impl ItemSource<usize> for ModeTabs {}
+
+/// The Débutant / Pro level tabs' source. Always enabled so the user can pick their mode anytime.
+struct LevelTabs;
+
+impl DisplayOrder<usize> for LevelTabs {
+    fn len(&self) -> usize {
+        LEVELS.len()
+    }
+
+    fn key(&self, at: usize) -> usize {
+        at
+    }
+
+    fn enabled(&self, _: usize) -> bool {
+        true
+    }
+}
+
+impl ItemSource<usize> for LevelTabs {}
 
 /// The workspace commands of the switcher's list, after the workspaces themselves. The ids are the
 /// automation keys' tails as well (`header.workspaces.<action>`).
@@ -144,6 +166,50 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                     app.set_mode(MODES[at.min(MODES.len() - 1)]);
                 }
             }
+
+            // --- Onglets Débutant / Pro ---
+            let level_id = egui::Id::unique("filmcraft.experienceLevel");
+            let current_level: usize = ui.ctx().data(|d| d.get_temp(level_id)).unwrap_or(0);
+            let level_strip = TabStrip::new("Niveau".to_string()).kind(TabKind::Text).large().sizing(Sizing::Content).shown(current_level);
+            let level_tabs = with_env(
+                ui,
+                |overrides| {
+                    overrides.values.set(TextTabLook::Faint);
+                },
+                |ui| {
+                    level_strip.show_items(ui, &LevelTabs, &mut |at, _| {
+                        let label = LEVELS[*at];
+                        let tip = if *at == 0 {
+                            "Interface simplifiée façon CapCut / Clipchamp"
+                        } else {
+                            "Interface complète façon Filmora / Pro"
+                        };
+                        let key = if *at == 0 { "beginner" } else { "pro" };
+                        Tab::new(label.to_string())
+                            .text_role(TypeRole::BodyLarge)
+                            .tooltip(tip.to_string())
+                            .automation_key(format!("header.level.{key}"))
+                    })
+                },
+            );
+            for event in level_tabs.response.events {
+                if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
+                    && let Some(at) = keys.into_iter().last()
+                {
+                    let next = at.min(LEVELS.len() - 1);
+                    ui.ctx().data_mut(|d| d.insert_temp(level_id, next));
+                    if project_open {
+                        app.set_mode(Mode::Edit);
+                    }
+                    app.ui.status = if next == 0 {
+                        "Mode Débutant activé".into()
+                    } else {
+                        "Mode Pro activé".into()
+                    };
+                }
+            }
+            // -------------------------------
+
             if show_menu_bar {
                 MenuBarUi::new(&app.menu_bar).show(ui);
             }
