@@ -832,6 +832,16 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
         )
     };
     match name {
+                "Débutant" => vsplit(
+            Ratio(0.56),
+            hsplit(
+                Ratio(0.38),
+                tabs(&[MediaBrowser, Project], 0),
+                tabs(&[Program], 0),
+            ),
+            bottom_editing(),
+        ),
+
         "Assembly" => vsplit(
             Ratio(0.52),
             hsplit(
