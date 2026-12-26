@@ -222,6 +222,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     // the Project panel's bars do.
     Stack::new().fill().pad(Pad::Control).show(ui, |ui, _| {
         toolbar(app, ui, &ctx, &dir, &prefs);
+        free_resources_bar(app, ui, &ctx);
         let entries = listing(app, &ctx, &dir, &prefs.file_types);
         let tree_width = app.ui.media_browser.tree_width;
         let share = if tree_width > 0.0 && room > 0.0 { (tree_width / room).clamp(0.0, 1.0) } else { TREE_SHARE };
@@ -250,6 +251,35 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             app.ui.media_browser.tree_width = *share * room;
         }
         footer(app, ui, &ctx, entries.as_ref().ok().map(|entries| entries.as_slice()), &prefs);
+    });
+}
+
+/// Barre d'accès rapide aux banques de ressources gratuites (vidéos, images, musiques, bruitages).
+fn free_resources_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
+    use craft::ui::buttons::Button;
+    use craft::ui::contract::{Props as _, Show as _, ShowContainer as _, clicked};
+    use craft::ui::display::Text;
+    use craft::ui::layout_components::Row;
+
+    const RESOURCES: &[(&str, &str, &str, &str)] = &[
+        ("pexels", "Vidéos (Pexels)", "https://www.pexels.com/fr-fr/videos/", "Ouvrir Pexels : vidéos gratuites libres de droits"),
+        ("pixabay", "Images & Vidéos (Pixabay)", "https://pixabay.com/fr/", "Ouvrir Pixabay : images et vidéos gratuites"),
+        ("mixkit", "Musiques (Mixkit)", "https://mixkit.co/free-stock-music/", "Ouvrir Mixkit : musiques gratuites libres de droits"),
+        ("freesound", "Bruitages (Freesound)", "https://freesound.org/", "Ouvrir Freesound : bruitages et effets sonores gratuits"),
+    ];
+
+    Row::new().fill_width().wrap(true).show(ui, |ui, _| {
+        Text::new("Ressources gratuites :").show(ui);
+        for (key, label, url, tip) in RESOURCES {
+            let btn = Button::new(*label)
+                .tooltip(*tip)
+                .automation_key(format!("mediaBrowser.freeResource.{key}"))
+                .show(ui);
+            if clicked(&btn) {
+                crate::links::open(app, ctx, url);
+                app.ui.status = format!("Ouverture de {label}…").into();
+            }
+        }
     });
 }
 
